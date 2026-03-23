@@ -1,0 +1,11 @@
+{
+  "id": "knosys-tiktok",
+  "name": "TikTok Downloader",
+  "version": "1.0.0",
+  "description": "Download TikTok videos with metadata for your knowledge base",
+  "author": "Ryan-Milton",
+  "authorUrl": "https://github.com/Ryan-Milton",
+  "minKnosysVersion": "1.0.0",
+  "permissions": ["network", "storage", "filesystem"],
+  "main": "main.js"
+}
