@@ -1,3 +1,5 @@
+export type PostType = 'video' | 'slideshow'
+
 export interface TikTokDownload {
   id: string
   url: string
@@ -12,10 +14,12 @@ export interface TikTokDownload {
   collectCount: number
   uploadDate: string
   downloadedAt: string
-  filePath: string
+  filePath?: string
   thumbnailPath: string
   fileSize: number
   resolution: string
+  postType?: PostType
+  imageCount?: number
   musicTitle?: string
   musicAuthor?: string
   status: 'downloading' | 'completed' | 'failed' | 'cancelled'
@@ -42,7 +46,9 @@ export interface TikTokVideoInfo {
   shareCount: number
   collectCount: number
   thumbnailUrl: string
+  postType?: PostType
   videoUrls: string[]
+  imageUrls?: string[]
   musicTitle?: string
   musicAuthor?: string
   resolution?: string

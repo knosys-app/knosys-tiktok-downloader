@@ -236,7 +236,7 @@ function DownloadForm({ onDownloadStarted }: { onDownloadStarted: (download: Tik
     React.createElement('div', { className: 'flex gap-2' },
       React.createElement('div', { className: 'relative flex-1' },
         SearchIcon && React.createElement(SearchIcon, {
-          className: 'absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground',
+          className: 'absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none',
         }),
         React.createElement(Input, {
           type: 'text',
@@ -244,7 +244,8 @@ function DownloadForm({ onDownloadStarted }: { onDownloadStarted: (download: Tik
           value: url,
           onChange: handleUrlChange,
           onPaste: handlePaste,
-          className: 'pl-10 pr-10',
+          style: { paddingLeft: '2.25rem' },
+          className: 'pr-10',
           disabled: downloading,
         }),
         url && React.createElement('button', {
@@ -302,7 +303,9 @@ function DownloadForm({ onDownloadStarted }: { onDownloadStarted: (download: Tik
             }),
             React.createElement('div', {
               className: 'absolute bottom-1 right-1 bg-black/70 text-white text-xs px-1.5 py-0.5 rounded',
-            }, formatDuration(videoInfo.duration)),
+            }, videoInfo.postType === 'slideshow'
+              ? `${videoInfo.imageUrls?.length || 0} images`
+              : formatDuration(videoInfo.duration)),
           ),
           // Info
           React.createElement('div', { className: 'flex-1 min-w-0 space-y-2' },
@@ -433,7 +436,9 @@ function VideoCard({ download, onSelect, onDelete }: {
       // Duration badge
       React.createElement('div', {
         className: 'absolute bottom-2 right-2 bg-black/70 text-white text-xs px-1.5 py-0.5 rounded',
-      }, formatDuration(download.duration)),
+      }, download.postType === 'slideshow'
+        ? `${download.imageCount || 0} images`
+        : formatDuration(download.duration)),
       // Delete button
       React.createElement('button', {
         className: 'absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 hover:bg-destructive text-white rounded-full p-1.5',
@@ -467,6 +472,68 @@ function VideoCard({ download, onSelect, onDelete }: {
       },
         ClockIcon && React.createElement(ClockIcon, { className: 'w-3 h-3' }),
         formatDate(download.downloadedAt),
+      ),
+    ),
+  )
+}
+
+// ---------------------------------------------------------------------------
+// SlideshowViewer Component
+// ---------------------------------------------------------------------------
+
+function SlideshowViewer({ download }: { download: TikTokDownload }) {
+  const { React, Button, lucideIcons } = shared
+  const { useState } = React
+  const [currentIndex, setCurrentIndex] = useState(0)
+
+  const ChevronLeftIcon = lucideIcons['ChevronLeft']
+  const ChevronRightIcon = lucideIcons['ChevronRight']
+
+  const imageCount = download.imageCount || 0
+  if (imageCount === 0) {
+    return React.createElement('div', {
+      className: 'flex items-center justify-center h-48 bg-muted rounded-lg text-muted-foreground',
+    }, 'No images available')
+  }
+
+  // Determine file extension (try webp first, fall back to jpg)
+  const getImageSrc = (index: number) =>
+    `app://local/tiktok/${download.id}/image_${index + 1}.jpg`
+
+  return React.createElement('div', { className: 'space-y-3' },
+    // Current image
+    React.createElement('div', {
+      className: 'relative rounded-lg overflow-hidden bg-black flex justify-center',
+    },
+      React.createElement('img', {
+        src: getImageSrc(currentIndex),
+        alt: `Slide ${currentIndex + 1}`,
+        className: 'max-h-[60vh] max-w-full object-contain',
+      }),
+      // Navigation arrows
+      imageCount > 1 && currentIndex > 0 && React.createElement('button', {
+        onClick: () => setCurrentIndex(i => Math.max(0, i - 1)),
+        className: 'absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white rounded-full p-1.5 transition-colors',
+      }, ChevronLeftIcon && React.createElement(ChevronLeftIcon, { className: 'w-5 h-5' })),
+      imageCount > 1 && currentIndex < imageCount - 1 && React.createElement('button', {
+        onClick: () => setCurrentIndex(i => Math.min(imageCount - 1, i + 1)),
+        className: 'absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white rounded-full p-1.5 transition-colors',
+      }, ChevronRightIcon && React.createElement(ChevronRightIcon, { className: 'w-5 h-5' })),
+      // Counter
+      imageCount > 1 && React.createElement('div', {
+        className: 'absolute bottom-2 left-1/2 -translate-x-1/2 bg-black/60 text-white text-xs px-2.5 py-1 rounded-full',
+      }, `${currentIndex + 1} / ${imageCount}`),
+    ),
+    // Dot indicators
+    imageCount > 1 && React.createElement('div', {
+      className: 'flex justify-center gap-1.5',
+    },
+      ...Array.from({ length: imageCount }, (_, i) =>
+        React.createElement('button', {
+          key: i,
+          onClick: () => setCurrentIndex(i),
+          className: `w-1.5 h-1.5 rounded-full transition-colors ${i === currentIndex ? 'bg-foreground' : 'bg-muted-foreground/30'}`,
+        }),
       ),
     ),
   )
@@ -524,17 +591,19 @@ function VideoDetail({ download, onBack, onDelete }: {
       'Back to library',
     ),
 
-    // Video player
-    React.createElement('div', {
-      className: 'relative rounded-lg overflow-hidden bg-black max-h-[60vh] flex justify-center',
-    },
-      React.createElement('video', {
-        src: videoSrc,
-        controls: true,
-        className: 'max-h-[60vh] max-w-full',
-        playsInline: true,
-      }),
-    ),
+    // Media viewer
+    download.postType === 'slideshow'
+      ? React.createElement(SlideshowViewer, { download })
+      : React.createElement('div', {
+          className: 'relative rounded-lg overflow-hidden bg-black max-h-[60vh] flex justify-center',
+        },
+          React.createElement('video', {
+            src: videoSrc,
+            controls: true,
+            className: 'max-h-[60vh] max-w-full',
+            playsInline: true,
+          }),
+        ),
 
     // Title and author
     React.createElement('div', { className: 'space-y-1' },
@@ -549,41 +618,31 @@ function VideoDetail({ download, onBack, onDelete }: {
     // Stats
     React.createElement(Card, null,
       React.createElement(CardContent, { className: 'p-4' },
-        React.createElement('div', { className: 'grid grid-cols-5 gap-4 text-center' },
-          React.createElement('div', null,
-            React.createElement('div', { className: 'flex justify-center mb-1' },
-              EyeIcon && React.createElement(EyeIcon, { className: 'w-4 h-4 text-muted-foreground' }),
-            ),
-            React.createElement('p', { className: 'text-sm font-medium' }, formatNumber(download.viewCount)),
-            React.createElement('p', { className: 'text-xs text-muted-foreground' }, 'Views'),
+        React.createElement('div', { className: 'flex items-center justify-between' },
+          React.createElement('div', { className: 'flex items-center gap-1.5 text-sm' },
+            EyeIcon && React.createElement(EyeIcon, { className: 'w-4 h-4 text-muted-foreground' }),
+            React.createElement('span', { className: 'font-medium' }, formatNumber(download.viewCount)),
+            React.createElement('span', { className: 'text-muted-foreground' }, 'views'),
           ),
-          React.createElement('div', null,
-            React.createElement('div', { className: 'flex justify-center mb-1' },
-              HeartIcon && React.createElement(HeartIcon, { className: 'w-4 h-4 text-muted-foreground' }),
-            ),
-            React.createElement('p', { className: 'text-sm font-medium' }, formatNumber(download.likeCount)),
-            React.createElement('p', { className: 'text-xs text-muted-foreground' }, 'Likes'),
+          React.createElement('div', { className: 'flex items-center gap-1.5 text-sm' },
+            HeartIcon && React.createElement(HeartIcon, { className: 'w-4 h-4 text-muted-foreground' }),
+            React.createElement('span', { className: 'font-medium' }, formatNumber(download.likeCount)),
+            React.createElement('span', { className: 'text-muted-foreground' }, 'likes'),
           ),
-          React.createElement('div', null,
-            React.createElement('div', { className: 'flex justify-center mb-1' },
-              MessageCircleIcon && React.createElement(MessageCircleIcon, { className: 'w-4 h-4 text-muted-foreground' }),
-            ),
-            React.createElement('p', { className: 'text-sm font-medium' }, formatNumber(download.commentCount)),
-            React.createElement('p', { className: 'text-xs text-muted-foreground' }, 'Comments'),
+          React.createElement('div', { className: 'flex items-center gap-1.5 text-sm' },
+            MessageCircleIcon && React.createElement(MessageCircleIcon, { className: 'w-4 h-4 text-muted-foreground' }),
+            React.createElement('span', { className: 'font-medium' }, formatNumber(download.commentCount)),
+            React.createElement('span', { className: 'text-muted-foreground' }, 'comments'),
           ),
-          React.createElement('div', null,
-            React.createElement('div', { className: 'flex justify-center mb-1' },
-              ShareIcon && React.createElement(ShareIcon, { className: 'w-4 h-4 text-muted-foreground' }),
-            ),
-            React.createElement('p', { className: 'text-sm font-medium' }, formatNumber(download.shareCount)),
-            React.createElement('p', { className: 'text-xs text-muted-foreground' }, 'Shares'),
+          React.createElement('div', { className: 'flex items-center gap-1.5 text-sm' },
+            ShareIcon && React.createElement(ShareIcon, { className: 'w-4 h-4 text-muted-foreground' }),
+            React.createElement('span', { className: 'font-medium' }, formatNumber(download.shareCount)),
+            React.createElement('span', { className: 'text-muted-foreground' }, 'shares'),
           ),
-          React.createElement('div', null,
-            React.createElement('div', { className: 'flex justify-center mb-1' },
-              BookmarkIcon && React.createElement(BookmarkIcon, { className: 'w-4 h-4 text-muted-foreground' }),
-            ),
-            React.createElement('p', { className: 'text-sm font-medium' }, formatNumber(download.collectCount)),
-            React.createElement('p', { className: 'text-xs text-muted-foreground' }, 'Saves'),
+          React.createElement('div', { className: 'flex items-center gap-1.5 text-sm' },
+            BookmarkIcon && React.createElement(BookmarkIcon, { className: 'w-4 h-4 text-muted-foreground' }),
+            React.createElement('span', { className: 'font-medium' }, formatNumber(download.collectCount)),
+            React.createElement('span', { className: 'text-muted-foreground' }, 'saves'),
           ),
         ),
       ),
@@ -591,27 +650,23 @@ function VideoDetail({ download, onBack, onDelete }: {
 
     // Metadata
     React.createElement(Card, null,
-      React.createElement(CardContent, { className: 'p-4 space-y-3' },
-        download.musicTitle && React.createElement('div', {
-          className: 'flex items-center gap-2 text-sm',
-        },
-          MusicIcon && React.createElement(MusicIcon, { className: 'w-4 h-4 text-muted-foreground' }),
-          React.createElement('span', null,
-            `${download.musicTitle}${download.musicAuthor ? ` - ${download.musicAuthor}` : ''}`,
+      React.createElement(CardContent, { className: 'p-4' },
+        React.createElement('div', { className: 'flex items-center flex-wrap gap-x-4 gap-y-1 text-sm' },
+          download.musicTitle && React.createElement('div', { className: 'flex items-center gap-1.5' },
+            MusicIcon && React.createElement(MusicIcon, { className: 'w-4 h-4 text-muted-foreground' }),
+            React.createElement('span', null,
+              `${download.musicTitle}${download.musicAuthor ? ` - ${download.musicAuthor}` : ''}`,
+            ),
           ),
-        ),
-        React.createElement('div', {
-          className: 'flex items-center gap-2 text-sm',
-        },
-          CalendarIcon && React.createElement(CalendarIcon, { className: 'w-4 h-4 text-muted-foreground' }),
-          React.createElement('span', null, `Downloaded ${formatDate(download.downloadedAt)}`),
-        ),
-        React.createElement('div', {
-          className: 'flex items-center gap-2 text-sm',
-        },
-          HardDriveIcon && React.createElement(HardDriveIcon, { className: 'w-4 h-4 text-muted-foreground' }),
-          React.createElement('span', null,
-            `${formatBytes(download.fileSize)}${download.resolution ? ` - ${download.resolution}` : ''}`,
+          React.createElement('div', { className: 'flex items-center gap-1.5' },
+            CalendarIcon && React.createElement(CalendarIcon, { className: 'w-4 h-4 text-muted-foreground' }),
+            React.createElement('span', null, `Downloaded ${formatDate(download.downloadedAt)}`),
+          ),
+          React.createElement('div', { className: 'flex items-center gap-1.5' },
+            HardDriveIcon && React.createElement(HardDriveIcon, { className: 'w-4 h-4 text-muted-foreground' }),
+            React.createElement('span', null,
+              `${formatBytes(download.fileSize)}${download.resolution ? ` - ${download.resolution}` : ''}`,
+            ),
           ),
         ),
       ),
@@ -660,7 +715,7 @@ function VideoLibrary({ downloads, onSelect, onDelete }: {
   onSelect: (download: TikTokDownload) => void
   onDelete: (id: string) => void
 }) {
-  const { React, Input, lucideIcons } = shared
+  const { React, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, lucideIcons } = shared
   const { useState, useMemo } = React
 
   const [search, setSearch] = useState('')
@@ -699,24 +754,28 @@ function VideoLibrary({ downloads, onSelect, onDelete }: {
     React.createElement('div', { className: 'flex gap-2 items-center' },
       React.createElement('div', { className: 'relative flex-1' },
         SearchIcon && React.createElement(SearchIcon, {
-          className: 'absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground',
+          className: 'absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none',
         }),
         React.createElement(Input, {
           type: 'text',
           placeholder: 'Search downloads...',
           value: search,
           onChange: (e: any) => setSearch(e.target.value),
-          className: 'pl-10',
+          style: { paddingLeft: '2.25rem' },
         }),
       ),
-      React.createElement('select', {
+      React.createElement(Select, {
         value: sortBy,
-        onChange: (e: any) => setSortBy(e.target.value),
-        className: 'h-9 rounded-md border border-input bg-background px-3 text-sm',
+        onValueChange: (value: string) => setSortBy(value as any),
       },
-        React.createElement('option', { value: 'date' }, 'Recent'),
-        React.createElement('option', { value: 'author' }, 'Author'),
-        React.createElement('option', { value: 'duration' }, 'Duration'),
+        React.createElement(SelectTrigger, { className: 'w-[130px]' },
+          React.createElement(SelectValue),
+        ),
+        React.createElement(SelectContent, null,
+          React.createElement(SelectItem, { value: 'date' }, 'Recent'),
+          React.createElement(SelectItem, { value: 'author' }, 'Author'),
+          React.createElement(SelectItem, { value: 'duration' }, 'Duration'),
+        ),
       ),
     ),
 
