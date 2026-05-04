@@ -1,11 +1,20 @@
 {
+  "knosysApi": 2,
   "id": "knosys-tiktok",
   "name": "TikTok Downloader",
-  "version": "1.0.0",
-  "description": "Download TikTok videos with metadata for your knowledge base",
-  "author": "Ryan-Milton",
-  "authorUrl": "https://github.com/Ryan-Milton",
-  "minKnosysVersion": "1.0.0",
+  "version": "2.0.0",
+  "description": "Download TikTok videos with metadata for your knowledge base.",
+  "author": {
+    "name": "Ryan Milton",
+    "url": "https://github.com/Ryan-Milton"
+  },
+  "compat": {
+    "knosys": ">=2.0.0 <3.0.0"
+  },
   "permissions": ["network", "storage", "filesystem"],
-  "main": "main.js"
+  "main": "main.js",
+  "categories": ["media", "ingest"],
+  "homepage": "https://github.com/knosys-app/knosys-tiktok",
+  "repository": "https://github.com/knosys-app/knosys-tiktok",
+  "license": "MIT"
 }
